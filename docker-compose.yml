@@ -1,0 +1,25 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: frekans-postgres
+    restart: unless-stopped
+
+    environment:
+      POSTGRES_DB: frekans
+      POSTGRES_USER: frekans
+      POSTGRES_PASSWORD: frekans_dev_password
+
+    ports:
+      - "5433:5432"
+
+    volumes:
+      - frekans-postgres-data:/var/lib/postgresql/data
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U frekans -d frekans"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  frekans-postgres-data:
