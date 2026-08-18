@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>SOS Kayıtları</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 30px;
+            background-color: #f4f6f8;
+            color: #1f2937;
+            font-family: Arial, sans-serif;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            margin-bottom: 8px;
+        }
+
+        .description {
+            margin-top: 0;
+            margin-bottom: 24px;
+            color: #6b7280;
+        }
+
+        .empty-message {
+            padding: 20px;
+            background-color: white;
+            border: 1px solid #d1d5db;
+            border-radius: 8px;
+        }
+
+        .table-container {
+            overflow-x: auto;
+            background-color: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th,
+        td {
+            padding: 14px;
+            border-bottom: 1px solid #e5e7eb;
+            text-align: left;
+            vertical-align: top;
+        }
+
+        th {
+            background-color: #991b1b;
+            color: white;
+            white-space: nowrap;
+        }
+
+        tbody tr:hover {
+            background-color: #f9fafb;
+        }
+
+        .message-id {
+            font-family: monospace;
+            font-size: 13px;
+        }
+
+        .note {
+            min-width: 240px;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+        }
+
+        .empty-note {
+            color: #9ca3af;
+            font-style: italic;
+        }
+
+        .battery {
+            white-space: nowrap;
+        }
+    </style>
+</head>
+
+<body>
+<div class="container">
+
+    <h1>SOS Kayıtları</h1>
+
+    <p class="description">
+        Backend tarafından alınan SOS bildirimleri
+    </p>
+
+    <p class="empty-message"
+       th:if="${#lists.isEmpty(sosMessages)}">
+        Henüz SOS kaydı bulunmuyor.
+    </p>
+
+    <div class="table-container"
+         th:unless="${#lists.isEmpty(sosMessages)}">
+
+        <table>
+            <thead>
+            <tr>
+                <th>Mesaj ID</th>
+                <th>Cihaz</th>
+                <th>SOS Türü</th>
+                <th>Kişi Sayısı</th>
+                <th>Batarya</th>
+                <th>Not</th>
+                <th>Alınma Zamanı</th>
+            </tr>
+            </thead>
+
+            <tbody>
+            <tr th:each="sos : ${sosMessages}">
+
+                <td class="message-id"
+                    th:text="${sos.messageId}">
+                    Mesaj ID
+                </td>
+
+                <td th:text="${sos.originDeviceId}">
+                    Cihaz
+                </td>
+
+                <td th:text="${sos.type}">
+                    SOS türü
+                </td>
+
+                <td th:text="${sos.peopleCount}">
+                    0
+                </td>
+
+                <td class="battery"
+                    th:text="${sos.batteryLevel + '%'}">
+                    0%
+                </td>
+
+                <td class="note">
+                    <span th:if="${sos.note != null}"
+                          th:text="${sos.note}">
+                        Not
+                    </span>
+
+                    <span class="empty-note"
+                          th:if="${sos.note == null}">
+                        Not girilmemiş
+                    </span>
+                </td>
+
+                <td th:text="${sos.receivedAt}">
+                    Alınma zamanı
+                </td>
+
+            </tr>
+            </tbody>
+        </table>
+
+    </div>
+</div>
+</body>
+</html>

@@ -6,4 +6,4 @@ public record CreateSosResult(
         SosResponse response,
         boolean created
 ) {
-}
+}//response api for sos result

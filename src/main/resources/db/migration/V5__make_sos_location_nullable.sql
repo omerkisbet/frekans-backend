@@ -1,0 +1,2 @@
+ALTER TABLE sos_messages ALTER COLUMN latitude DROP NOT NULL;
+ALTER TABLE sos_messages ALTER COLUMN longitude DROP NOT NULL;

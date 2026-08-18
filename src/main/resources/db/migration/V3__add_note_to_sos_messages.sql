@@ -1,0 +1,2 @@
+ALTER TABLE sos_messages
+ADD COLUMN note VARCHAR(160);

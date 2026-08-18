@@ -8,7 +8,6 @@ import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-
 import java.util.List;
 import java.util.UUID;
 
@@ -19,24 +18,19 @@ public class SosMessageController {
     private final SosMessageService service;
 
     public SosMessageController(SosMessageService service) {
-        this.service = service;
+        this.service =service;
     }
 
     @PostMapping
     public ResponseEntity<SosResponse> create(
             @Valid @RequestBody CreateSosRequest request
     ) {
-        CreateSosResult result = service.create(request);
+        CreateSosResult result =service.create(request);
+        HttpStatus status =result.created()
+                ?HttpStatus.CREATED
+                :HttpStatus.OK;
 
-        HttpStatus status = result.created()
-                ? HttpStatus.CREATED
-
-                : HttpStatus.OK;
-
-        return ResponseEntity
-                .status(status)
-
-                .body(result.response());
+        return ResponseEntity.status(status).body(result.response());
     }
     @GetMapping
     public List<SosResponse> getAll() {
@@ -48,4 +42,4 @@ public class SosMessageController {
     ) {
         return service.getByMessageId(messageId);
     }
-}
+}//sos api

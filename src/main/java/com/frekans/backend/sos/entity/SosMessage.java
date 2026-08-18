@@ -6,12 +6,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 @Entity
-@Table(
-        name = "sos_messages",
-        uniqueConstraints = {
-                @UniqueConstraint(
-                        name = "uk_sos_messages_message_id",
-                        columnNames = "message_id"
+@Table(name = "sos_messages", uniqueConstraints = {@UniqueConstraint(name = "uk_sos_messages_message_id", columnNames = "message_id"
                 )
         }
 )
@@ -20,35 +15,35 @@ public class SosMessage {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
-
     @Column(name = "message_id", nullable = false, updatable = false)
     private UUID messageId;
-
-    @Column(name = "origin_device_id", nullable = false, length = 100, updatable = false)
+    @Column(name ="origin_device_id", nullable =false, length =100, updatable =false)
     private String originDeviceId;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "sos_type", nullable = false, length = 30)
+    @Column(name ="sos_type", nullable =false, length =30)
     private SosType type;
-
-    @Column(name = "latitude", nullable = false)
+    @Column(name ="latitude")
     private Double latitude;
-
-    @Column(name = "longitude", nullable = false)
+    @Column(name ="longitude")
     private Double longitude;
 
-    @Column(name = "people_count", nullable = false)
+    @Column(name = "people_count", nullable =false)
     private Integer peopleCount;
 
-    @Column(name = "battery_level", nullable = false)
+    @Column(name = "battery_level", nullable =false)
     private Integer batteryLevel;
-    @Column(name = "created_at", nullable = false, updatable = false)
+    @Column(name ="note", length =160)
+    private String note;
+    @Column(name = "created_at", nullable =false, updatable =false)
     private Instant createdAt;
-    @Column(name = "received_at", nullable = false, updatable = false)
+    @Column(name = "received_at", nullable =false, updatable =false)
     private Instant receivedAt;
+    @Column(name ="province_code")
+    private Short provinceCode;
+
     protected SosMessage() {
     }
-
     public SosMessage(
             UUID messageId,
             String originDeviceId,
@@ -57,6 +52,7 @@ public class SosMessage {
             Double longitude,
             Integer peopleCount,
             Integer batteryLevel,
+            String note,
             Instant createdAt
     )
     {
@@ -68,7 +64,9 @@ public class SosMessage {
         this.peopleCount = peopleCount;
         this.batteryLevel = batteryLevel;
         this.createdAt = createdAt;
+        
         this.receivedAt = Instant.now();
+        this.note =note;
     }
     public Long getId() {
         return id;
@@ -98,6 +96,10 @@ public class SosMessage {
     public Integer getBatteryLevel() {
         return batteryLevel;
     }
+    public String getMessage(){
+        return note;
+
+    }
     public Instant getCreatedAt() {
         return createdAt;
     }
@@ -105,4 +107,11 @@ public class SosMessage {
         return receivedAt;
 
     }
+    public Short getProvinceCode(){
+        return provinceCode;
+    }
+    public void setProvinceCode(Short provinceCode) {
+        this.provinceCode = provinceCode;
+    }
+
 }

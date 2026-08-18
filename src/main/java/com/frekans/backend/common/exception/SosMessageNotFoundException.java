@@ -5,6 +5,6 @@ import java.util.UUID;
 public class SosMessageNotFoundException extends RuntimeException {
 
     public SosMessageNotFoundException(UUID messageId) {
-        super("SOS mesajı bulunamadı: " + messageId);
+        super("SOS mesajı bulunamadı: " +messageId);
     }
 }

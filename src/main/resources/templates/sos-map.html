@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="tr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Frekans - Operasyon Haritası</title>
+
+    <link
+            rel="stylesheet"
+            href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    />
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: Arial, Helvetica, sans-serif;
+            background: #f4f5f7;
+            color: #1f2937;
+        }
+
+        .header {
+            background: #ffffff;
+            border-bottom: 1px solid #dddddd;
+            padding: 18px 28px;
+        }
+
+        .header h1 {
+            margin: 0;
+            font-size: 24px;
+            font-weight: 700;
+        }
+
+        .header p {
+            margin: 6px 0 0;
+            color: #6b7280;
+            font-size: 14px;
+        }
+
+        .container {
+            padding: 20px;
+        }
+
+        .map-card {
+            background: #ffffff;
+            border: 1px solid #dddddd;
+            border-radius: 4px;
+            padding: 14px;
+        }
+
+        .map-title {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 12px;
+        }
+
+        .map-title h2 {
+            margin: 0;
+            font-size: 18px;
+        }
+
+        .legend {
+            display: flex;
+            gap: 16px;
+            font-size: 13px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .legend-color {
+            width: 14px;
+            height: 14px;
+            border-radius: 3px;
+        }
+
+        .green {
+            background: #3f7a47;
+        }
+
+        .yellow {
+            background: #d6a52a;
+        }
+
+        .red {
+            background: #b3261e;
+        }
+
+        #map {
+            width: 100%;
+            height: 78vh;
+            min-height: 500px;
+            border-radius: 4px;
+        }
+
+        .status {
+            margin-top: 10px;
+            font-size: 13px;
+            color: #6b7280;
+        }
+
+        .error {
+            color: #b3261e;
+        }
+
+        @media (max-width: 700px) {
+
+            .container {
+                padding: 10px;
+            }
+
+            .map-title {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 10px;
+            }
+
+            .legend {
+                flex-wrap: wrap;
+            }
+
+            #map {
+                height: 70vh;
+                min-height: 400px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<header class="header">
+    <h1>Frekans Operasyon Haritası</h1>
+    <p>Türkiye geneli SOS yoğunluk görüntüleme paneli</p>
+</header>
+
+<main class="container">
+
+    <section class="map-card">
+
+        <div class="map-title">
+
+            <h2>SOS Yoğunluk Haritası</h2>
+
+            <div class="legend">
+
+                <div class="legend-item">
+                    <span class="legend-color green"></span>
+                    <span>Düşük</span>
+                </div>
+
+                <div class="legend-item">
+                    <span class="legend-color yellow"></span>
+                    <span>Orta</span>
+                </div>
+
+                <div class="legend-item">
+                    <span class="legend-color red"></span>
+                    <span>Yüksek</span>
+                </div>
+
+            </div>
+
+        </div>
+
+        <div id="map"></div>
+
+        <div id="status" class="status">
+            Harita yükleniyor...
+        </div>
+
+    </section>
+
+</main>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+
+   //creating map
+
+    const map = L.map("map", {
+        minZoom: 5,
+        maxZoom: 18
+    }).setView([39.0, 35.0], 6);
+
+
+
+    L.tileLayer(
+        "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+        {
+            maxZoom: 18,
+            attribution: "&copy; OpenStreetMap contributors"
+        }
+    ).addTo(map);
+
+
+
+    let provinceLayer = null;
+
+
+
+    const sosMarkerLayer = L.layerGroup().addTo(map);
+
+
+
+    let geoJsonData = null;
+
+
+
+    let sosByProvince = new Map();
+
+
+
+
+    function getProvinceCode(feature) {
+
+        const iso =
+            feature.properties?.["ISO3166-2"];
+
+        if (!iso || !iso.startsWith("TR-")) {
+            return null;
+        }
+
+        return Number(
+            iso.substring(3)
+        );
+    }
+
+
+    //seviyelere göre renk
+
+    function getColor(level) {
+
+        if (level === "RED") {
+            return "#b3261e";
+        }
+
+        if (level === "YELLOW") {
+            return "#d6a52a";
+        }
+
+        return "#3f7a47";
+    }
+
+
+
+
+    function getProvinceStyle(feature) {
+
+        const provinceCode =
+            getProvinceCode(feature);
+
+        const sosInfo =
+            sosByProvince.get(provinceCode);
+
+
+        const level =
+            sosInfo?.level ?? "GREEN";
+
+        return {
+            color: "#ffffff",
+            weight: 1,
+            fillColor: getColor(level),
+            fillOpacity: 0.72
+        };
+    }
+
+
+
+
+    function updateProvinceTooltips() {
+
+        if (!provinceLayer) {
+            return;
+        }
+
+        provinceLayer.eachLayer(layer => {
+
+            const feature =
+                layer.feature;
+
+            if (!feature) {
+                return;
+            }
+
+            const provinceCode =
+                getProvinceCode(feature);
+
+            const provinceName =
+                feature.properties?.["name:tr"] ||
+                feature.properties?.["name"] ||
+                "Bilinmeyen İl";
+
+            const sosInfo =
+                sosByProvince.get(provinceCode);
+
+            const sosCount =
+                sosInfo?.sosCount ?? 0;
+
+            const level =
+                sosInfo?.level ?? "GREEN";
+
+
+            layer.bindTooltip(
+                `
+                    <strong>${provinceName}</strong><br>
+                    SOS Sayısı: ${sosCount}<br>
+                    Durum: ${level}
+                `,
+                {
+                    sticky: true
+                }
+            );
+        });
+    }
+
+
+
+
+    function drawSosMarkers(sosPoints) {
+
+
+        sosMarkerLayer.clearLayers();
+
+
+        for (const sos of sosPoints) {
+
+            if (
+                sos.latitude == null ||
+                sos.longitude == null
+            ) {
+                continue;
+            }
+
+
+            const marker = L.circleMarker(
+                [
+                    sos.latitude,
+                    sos.longitude
+                ],
+                {
+                    radius: 7,
+                    color: "#ffffff",
+                    weight: 2,
+                    fillColor: "#b3261e",
+                    fillOpacity: 0.95
+                }
+            );
+
+
+            marker.bindTooltip(
+                `
+                    <strong>SOS</strong><br>
+                    Tür: ${sos.type}<br>
+                    Kişi Sayısı: ${sos.peopleCount}<br>
+                    Alınma: ${sos.receivedAt}
+                `
+            );
+
+
+            marker.addTo(sosMarkerLayer);
+        }
+    }
+
+
+    //api dan güncel sos verileri al
+
+    async function refreshSosData() {
+
+        try {
+
+            const responses = await Promise.all([
+
+                fetch("/api/map/provinces"),
+
+                fetch("/api/map/sos")
+
+            ]);
+
+
+            const provinceResponse =
+                responses[0];
+
+            const sosResponse =
+                responses[1];
+
+
+            if (!provinceResponse.ok) {
+
+                throw new Error(
+                    "Province API hatası: " +
+                    provinceResponse.status
+                );
+            }
+
+
+            if (!sosResponse.ok) {
+
+                throw new Error(
+                    "SOS API hatası: " +
+                    sosResponse.status
+                );
+            }
+
+
+            const provinceData =
+                await provinceResponse.json();
+
+            const sosPoints =
+                await sosResponse.json();
+
+
+
+            sosByProvince = new Map();
+
+
+            for (const item of provinceData) {
+
+                sosByProvince.set(
+                    Number(item.provinceCode),
+                    item
+                );
+            }
+
+
+
+            if (provinceLayer) {
+
+                provinceLayer.setStyle(
+                    getProvinceStyle
+                );
+
+                updateProvinceTooltips();
+            }
+
+
+
+            drawSosMarkers(sosPoints);
+
+
+
+            const now =
+                new Date().toLocaleTimeString("tr-TR");
+
+
+            const status =
+                document.getElementById("status");
+
+
+            status.classList.remove("error");
+
+
+            status.textContent =
+                "SOS verileri güncellendi: " + now;
+
+        }
+
+        catch (error) {
+
+            console.error(
+                "SOS verisi yenileme hatası:",
+                error
+            );
+
+
+            const status =
+                document.getElementById("status");
+
+
+            status.textContent =
+                "SOS verileri yenilenemedi.";
+
+
+            status.classList.add("error");
+        }
+    }
+
+
+   //ilk harita yüklemesi
+
+    async function loadMap() {
+
+        try {
+
+
+            const response =
+                await fetch(
+                    "/maps/turkey-provinces.geojson"
+                );
+
+
+            if (!response.ok) {
+
+                throw new Error(
+                    "GeoJSON yüklenemedi. HTTP: " +
+                    response.status
+                );
+            }
+
+
+            geoJsonData =
+                await response.json();
+
+
+
+            await refreshSosData();
+
+
+
+
+            provinceLayer =
+                L.geoJSON(
+                    geoJsonData,
+                    {
+
+                        filter: function(feature) {
+
+                            const geometryType =
+                                feature.geometry?.type;
+
+
+                            const adminLevel =
+                                String(
+                                    feature.properties?.admin_level ?? ""
+                                );
+
+
+                            return (
+                                adminLevel === "4" &&
+                                (
+                                    geometryType === "Polygon" ||
+                                    geometryType === "MultiPolygon"
+                                )
+                            );
+                        },
+
+
+                        style:
+                        getProvinceStyle,
+
+
+                        onEachFeature:
+                            function(feature, layer) {
+
+                                const provinceCode =
+                                    getProvinceCode(feature);
+
+
+                                const provinceName =
+                                    feature.properties?.["name:tr"] ||
+                                    feature.properties?.["name"] ||
+                                    "Bilinmeyen İl";
+
+
+                                const sosInfo =
+                                    sosByProvince.get(
+                                        provinceCode
+                                    );
+
+
+                                const sosCount =
+                                    sosInfo?.sosCount ?? 0;
+
+
+                                const level =
+                                    sosInfo?.level ?? "GREEN";
+
+
+                                layer.bindTooltip(
+                                    `
+                                        <strong>${provinceName}</strong><br>
+                                        SOS Sayısı: ${sosCount}<br>
+                                        Durum: ${level}
+                                    `,
+                                    {
+                                        sticky: true
+                                    }
+                                );
+                            }
+
+                    }
+                )
+                    .addTo(map);
+
+
+
+            const bounds =
+                provinceLayer.getBounds();
+
+
+            if (bounds.isValid()) {
+
+                map.fitBounds(
+                    bounds,
+                    {
+                        padding: [15, 15]
+                    }
+                );
+            }
+
+
+
+            sosMarkerLayer.eachLayer(layer => {
+
+                if (layer.bringToFront) {
+                    layer.bringToFront();
+                }
+
+            });
+
+
+
+            setInterval(
+                refreshSosData,
+                5000
+            );
+
+        }
+
+        catch (error) {
+
+            console.error(
+                "Harita yükleme hatası:",
+                error
+            );
+
+
+            const status =
+                document.getElementById("status");
+
+
+            status.textContent =
+                "Türkiye haritası yüklenemedi.";
+
+
+            status.classList.add("error");
+        }
+    }
+
+
+
+    loadMap();
+
+</script>
+
+</body>
+
+</html>

@@ -17,6 +17,7 @@ public record SosResponse(
         Double longitude,
         Integer peopleCount,
         Integer batteryLevel,
+        String note,
         Instant createdAt,
         Instant receivedAt
 ) {
@@ -31,6 +32,7 @@ public record SosResponse(
                 message.getLongitude(),
                 message.getPeopleCount(),
                 message.getBatteryLevel(),
+                message.getMessage(),
                 message.getCreatedAt(),
                 message.getReceivedAt()
         );
