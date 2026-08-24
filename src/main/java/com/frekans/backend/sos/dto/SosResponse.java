@@ -3,6 +3,7 @@ package com.frekans.backend.sos.dto;
 
 
 import com.frekans.backend.sos.entity.SosMessage;
+import com.frekans.backend.sos.entity.SosStatus;
 import com.frekans.backend.sos.entity.SosType;
 
 import java.time.Instant;
@@ -19,7 +20,10 @@ public record SosResponse(
         Integer batteryLevel,
         String note,
         Instant createdAt,
-        Instant receivedAt
+        Instant receivedAt,
+        SosStatus status,
+        Instant resolvedAt,
+        Instant updatedAt
 ) {
 
     public static SosResponse from(SosMessage message) {
@@ -34,7 +38,10 @@ public record SosResponse(
                 message.getBatteryLevel(),
                 message.getMessage(),
                 message.getCreatedAt(),
-                message.getReceivedAt()
+                message.getReceivedAt(),
+                message.getStatus(),
+                message.getResolvedAt(),
+                message.getUpdatedAt()
         );
     }
 }
