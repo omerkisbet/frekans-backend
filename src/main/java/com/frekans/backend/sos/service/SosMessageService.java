@@ -5,12 +5,18 @@ import com.frekans.backend.sos.dto.CreateSosRequest;
 import com.frekans.backend.sos.dto.ProvinceMapResponse;
 import com.frekans.backend.sos.dto.SosMapPointResponse;
 import com.frekans.backend.sos.dto.SosResponse;
+import com.frekans.backend.sos.dto.SosSummaryResponse;
 import com.frekans.backend.sos.entity.SosMessage;
+import com.frekans.backend.sos.entity.SosStatus;
 import com.frekans.backend.sos.repository.SosMessageRepository;
+import com.frekans.backend.sos.repository.SosMessageSpecifications;
 import com.frekans.backend.sos.repository.projection.ProvinceSosCount;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -18,6 +24,8 @@ import java.util.UUID;
 
 @Service
 public class SosMessageService {
+    private static final Sort RECEIVED_AT_DESC =Sort.by(Sort.Direction.DESC, "receivedAt");
+
     private String clearNote(String note) {
         if (note ==null||note.isBlank()) {
             return null;
@@ -76,14 +84,53 @@ public class SosMessageService {
         return repository.findAllByOrderByReceivedAtDesc().stream().map(SosResponse::from).toList();
     }
 
+    /**
+     * Opsiyonel status / provinceCode / since filtreleri. Null olan filtre uygulanmaz
+     * ve filtreler birlikte kullanildiginda dogru sekilde birlesir.
+     */
+    @Transactional(readOnly = true)
+    public List<SosResponse> search(SosStatus status, Short provinceCode, Instant since) {
+        return repository.findAll(
+                SosMessageSpecifications.matching(status, provinceCode, since),
+                RECEIVED_AT_DESC
+        ).stream().map(SosResponse::from).toList();
+    }
+
     @Transactional(readOnly = true)
     public SosResponse getByMessageId(UUID messageId) {
         return repository.findByMessageId(messageId).map(SosResponse::from).orElseThrow(()->new SosMessageNotFoundException(messageId));
     }
+
+    /**
+     * ACTIVE -> RESOLVED gecisi. Zaten RESOLVED olan bir kayit icin cagri
+     * idempotent no-op'tur: yeni bir yan etki olusmaz ve ilk resolvedAt korunur.
+     * Bilinmeyen messageId 404 uretir ve hicbir yan etki birakmaz.
+     */
+    @Transactional
+    public SosResponse resolve(UUID messageId) {
+        SosMessage message =repository.findByMessageIdForUpdate(messageId).orElseThrow(()->new SosMessageNotFoundException(messageId));
+
+        //durum degismediyse dirty checking zaten update uretmez.
+        //Zaman damgasi PostgreSQL'in sakladigi mikrosaniye hassasiyetine yuvarlanir; boylece
+        //gecisi yapan cagri ile sonraki idempotent cagrilar birebir ayni resolvedAt degerini gorur.
+        message.resolve(Instant.now().truncatedTo(ChronoUnit.MICROS));
+
+        return SosResponse.from(message);
+    }
+
+    @Transactional(readOnly = true)
+    public SosSummaryResponse getSummary() {
+        return new SosSummaryResponse(
+                repository.countByStatus(SosStatus.ACTIVE),
+                repository.countByStatus(SosStatus.RESOLVED),
+                repository.countByStatusAndUnknownLocation(SosStatus.ACTIVE)
+        );
+    }
     @Transactional(readOnly = true)
     public List<ProvinceMapResponse> getProvinceMapData(){
         String level;
-        var counts = repository.countSosByProvince();
+        //il yogunlugu yalnizca acik operasyonel olaylardan hesaplanir
+        var counts = repository.countSosByProvince(SosStatus.ACTIVE);
         List<ProvinceMapResponse> result = new ArrayList<>();
         for (ProvinceSosCount count : counts){
             Long sosCount = count.getSosCount();
@@ -112,9 +159,10 @@ public class SosMessageService {
         @Transactional(readOnly = true)
         public List<SosMapPointResponse> getSosMapPoints(){
 
-            return repository.findAllByOrderByReceivedAtDesc()
+            //harita yalnizca acik olaylari gosterir; konumu olmayan acik olay gecerlidir ama marker uretmez
+            return repository.findByStatusOrderByReceivedAtDesc(SosStatus.ACTIVE)
                     .stream()
-                    .filter(message -> message.getLatitude() !=null &&message.getLongitude()!= null).map(message ->new SosMapPointResponse(message.getMessageId(), message.getLatitude(), message.getLongitude(), message.getType(), message.getPeopleCount(),
+                    .filter(SosMessage::hasKnownLocation).map(message ->new SosMapPointResponse(message.getMessageId(), message.getLatitude(), message.getLongitude(), message.getType(), message.getPeopleCount(),
                             message.getReceivedAt())).toList();
 
 

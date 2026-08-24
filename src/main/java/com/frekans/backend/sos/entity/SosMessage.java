@@ -42,6 +42,14 @@ public class SosMessage {
     @Column(name ="province_code")
     private Short provinceCode;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable =false, length =20)
+    private SosStatus status;
+    @Column(name = "resolved_at")
+    private Instant resolvedAt;
+    @Column(name = "updated_at", nullable =false)
+    private Instant updatedAt;
+
     protected SosMessage() {
     }
     public SosMessage(
@@ -67,6 +75,11 @@ public class SosMessage {
         
         this.receivedAt = Instant.now();
         this.note =note;
+
+        //a newly created sos always starts its lifecycle as an open operational incident
+        this.status =SosStatus.ACTIVE;
+        this.resolvedAt =null;
+        this.updatedAt =this.receivedAt;
     }
     public Long getId() {
         return id;
@@ -112,6 +125,36 @@ public class SosMessage {
     }
     public void setProvinceCode(Short provinceCode) {
         this.provinceCode = provinceCode;
+    }
+    public SosStatus getStatus(){
+        return status;
+    }
+    public Instant getResolvedAt(){
+        return resolvedAt;
+    }
+    public Instant getUpdatedAt(){
+        return updatedAt;
+    }
+
+    //a sos can only be shown as a map marker when both coordinates are known
+    public boolean hasKnownLocation(){
+        return latitude !=null &&longitude !=null;
+    }
+
+    /**
+     * ACTIVE -> RESOLVED gecisi. RESOLVED -> RESOLVED idempotent no-op'tur ve
+     * ilk cozum zamani korunur. Bu MVP'de reopen (RESOLVED -> ACTIVE) yoktur.
+     *
+     * @return true only when this call performed the actual transition
+     */
+    public boolean resolve(Instant resolvedAt) {
+        if (this.status ==SosStatus.RESOLVED) {
+            return false;
+        }
+        this.status =SosStatus.RESOLVED;
+        this.resolvedAt =resolvedAt;
+        this.updatedAt =resolvedAt;
+        return true;
     }
 
 }
