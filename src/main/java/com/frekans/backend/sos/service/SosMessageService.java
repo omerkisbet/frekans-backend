@@ -13,63 +13,75 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 //imports
 
 @Service
 public class SosMessageService {
     private String clearNote(String note) {
-        if (note ==null||note.isBlank()) {
+        if (note == null || note.isBlank()) {
             return null;
         }
         return note.trim();
     }
+
     private final SosMessageRepository repository;
     private final ProvinceResolverService provinceResolverService;
 
     public SosMessageService(SosMessageRepository repository, ProvinceResolverService provinceResolverService) {
-        this.repository =repository;
-        this.provinceResolverService =provinceResolverService;
+        this.repository = repository;
+        this.provinceResolverService = provinceResolverService;
     }
     //functions of sos message service
 
     @Transactional
     public CreateSosResult create(CreateSosRequest request) {
-        var existingMessage =repository.findByMessageId(request.messageId());
+        SosMessage message =
+                new SosMessage(request.messageId(),
+                        request.originDeviceId().trim(), request.type(),
+                        request.latitude(),
+                        request.longitude(),
+                        request.peopleCount(),
+                        request.batteryLevel(),
+                        clearNote(request.note()),
+                        request.createdAt()
 
-        if (existingMessage.isPresent()) {
-            return new CreateSosResult(SosResponse.from(existingMessage.get()), false
-            );
-        }
+                );
 
-        SosMessage message =new SosMessage(request.messageId(), request.originDeviceId().trim(), request.type(),
-                request.latitude(), request.longitude(), request.peopleCount(), request.batteryLevel(),
-                clearNote(request.note()), request.createdAt()
-        );
-        Short provinceCode =null;
+        Short provinceCode = null;//duplicate sos geldiğinde province resolution tekrar çalışacak
 
-        if (message.getLatitude() !=null &&message.getLongitude() != null) {
-            provinceCode =provinceResolverService.resolveProvinceCode(
+
+        if (message.getLatitude() != null && message.getLongitude() != null) {
+            provinceCode = provinceResolverService.resolveProvinceCode(
                     message.getLatitude(),
                     message.getLongitude()
             );
         }
 
         message.setProvinceCode(provinceCode);
-
-
-        try {
-            SosMessage savedMessage =repository.saveAndFlush(message);
-
-            return new CreateSosResult(SosResponse.from(savedMessage), true
-            );
-        } catch (DataIntegrityViolationException exception) {
-           
-            SosMessage existing =repository.findByMessageId(request.messageId()).orElseThrow(() -> exception);
-            return new CreateSosResult(SosResponse.from(existing), false
-            );
+        Integer return_value =this.repository.insertIfAbsent(message.getMessageId(), message.getOriginDeviceId(),message.getType().name()
+                ,message.getLatitude(),message.getLongitude(), message.getPeopleCount(), message.getBatteryLevel(),
+                message.getCreatedAt(), message.getProvinceCode());
+        
+        Boolean created = null;
+        if (return_value ==1){
+            System.out.println("Message was sent !!");
+            created =true;
         }
+        else if(return_value ==0){
+            System.out.println("Message was already exist.");
+            created = false;
+        }
+        
+        
+        Optional<SosMessage> messag2 = repository.findByMessageId(request.messageId());
+        SosMessage messag1 = messag2.orElseThrow();
+         SosResponse response = (SosResponse.from(messag1));
+         CreateSosResult result= new CreateSosResult(response,created);
+         return result;
     }
+
 
     @Transactional(readOnly = true)
     public List<SosResponse> getAll() {
