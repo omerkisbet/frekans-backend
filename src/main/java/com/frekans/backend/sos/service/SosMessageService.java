@@ -1,10 +1,7 @@
 package com.frekans.backend.sos.service;
 
 import com.frekans.backend.common.exception.SosMessageNotFoundException;
-import com.frekans.backend.sos.dto.CreateSosRequest;
-import com.frekans.backend.sos.dto.ProvinceMapResponse;
-import com.frekans.backend.sos.dto.SosMapPointResponse;
-import com.frekans.backend.sos.dto.SosResponse;
+import com.frekans.backend.sos.dto.*;
 import com.frekans.backend.sos.entity.SosMessage;
 import com.frekans.backend.sos.entity.SosType;
 import com.frekans.backend.sos.repository.SosMessageRepository;
@@ -137,8 +134,9 @@ public class SosMessageService {
 
 
         }
-        @Transactional(readOnly = true)
-    public void diagnostic_Sos(List<SosMessage> messages){
+
+    @Transactional(readOnly = true)
+    public CreateSosDiagnostics diagnostic_Sos(List<SosMessage> messages){
         Integer total_messages =0;
         Integer total_battery =0;
         Integer min_battery =100;
@@ -198,7 +196,8 @@ public class SosMessageService {
         for(SosType type : typeList){
             System.out.println(""+type);
         }
-        
+        return new CreateSosDiagnostics(total_messages,total_battery,min_battery,max_battery,oldest,newest,typeList);
+
 
 
 

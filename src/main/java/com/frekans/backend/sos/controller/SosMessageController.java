@@ -1,7 +1,9 @@
 package com.frekans.backend.sos.controller;
 
+import com.frekans.backend.sos.dto.CreateSosDiagnostics;
 import com.frekans.backend.sos.dto.CreateSosRequest;
 import com.frekans.backend.sos.dto.SosResponse;
+import com.frekans.backend.sos.entity.SosMessage;
 import com.frekans.backend.sos.service.CreateSosResult;
 import com.frekans.backend.sos.service.SosMessageService;
 import jakarta.validation.Valid;
@@ -42,4 +44,13 @@ public class SosMessageController {
     ) {
         return service.getByMessageId(messageId);
     }
+
+    @GetMapping("/diagnostics")
+    public CreateSosDiagnostics diagnostics(List<SosMessage> messages){
+        return service.diagnostic_Sos(messages);
+
+
+
+    }
+
 }//sos api
