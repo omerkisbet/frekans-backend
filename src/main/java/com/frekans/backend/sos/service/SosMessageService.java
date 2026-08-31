@@ -6,11 +6,14 @@ import com.frekans.backend.sos.dto.ProvinceMapResponse;
 import com.frekans.backend.sos.dto.SosMapPointResponse;
 import com.frekans.backend.sos.dto.SosResponse;
 import com.frekans.backend.sos.entity.SosMessage;
+import com.frekans.backend.sos.entity.SosType;
 import com.frekans.backend.sos.repository.SosMessageRepository;
 import com.frekans.backend.sos.repository.projection.ProvinceSosCount;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -128,6 +131,75 @@ public class SosMessageService {
                     .stream()
                     .filter(message -> message.getLatitude() !=null &&message.getLongitude()!= null).map(message ->new SosMapPointResponse(message.getMessageId(), message.getLatitude(), message.getLongitude(), message.getType(), message.getPeopleCount(),
                             message.getReceivedAt())).toList();
+
+
+
+
+
+        }
+        @Transactional(readOnly = true)
+    public void diagnostic_Sos(List<SosMessage> messages){
+        Integer total_messages =0;
+        Integer total_battery =0;
+        Integer min_battery =100;
+        Integer max_battery =0;
+        Instant oldest = Instant.MAX;
+        Instant newest = Instant.MIN;
+        List <SosType> typeList =null;
+        for(SosMessage message : messages){
+            Integer battery_level = message.getBatteryLevel();
+            total_battery +=battery_level;
+            if (min_battery > battery_level){
+                min_battery = battery_level;
+            }
+            if (max_battery < battery_level){
+                max_battery = battery_level;
+            }
+            Instant create = message.getCreatedAt();
+            if (message != null){
+                if (create.isBefore(newest)){
+                    newest =create;
+
+                }
+                if (create.isAfter(oldest)){
+                    oldest =create;
+                }
+            }
+
+
+
+
+        }
+        for(SosMessage message : messages){
+            if (messages.size() !=0){
+                SosType type = message.getType();
+                if (!typeList.contains(type)){
+                    typeList.add(type);
+                }
+
+
+            }
+        }
+        if(messages.size()>0){
+            total_battery = total_battery / messages.size();
+        }
+        else{
+            total_battery =0;
+        }
+        System.out.println();
+        System.out.println("--------DIAGNOSTİCS--------");
+        System.out.println("Total messages:"+total_messages);
+        System.out.println("Average battery:"+total_battery);
+        System.out.println("Minimum battery:"+min_battery);
+        System.out.println("Maximum battery:"+max_battery);
+        System.out.println("Oldest message:"+oldest);
+        System.out.println("Newest message:"+newest);
+        System.out.println("---SOS-TYPES---");
+        for(SosType type : typeList){
+            System.out.println(""+type);
+        }
+        
+
 
 
 
