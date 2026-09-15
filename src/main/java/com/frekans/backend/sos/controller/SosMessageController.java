@@ -46,8 +46,8 @@ public class SosMessageController {
     }
 
     @GetMapping("/diagnostics")
-    public CreateSosDiagnostics diagnostics(List<SosMessage> messages){
-        return service.diagnostic_Sos(messages);
+    public CreateSosDiagnostics diagnostics(){
+        return service.diagnostic_Sos();
 
 
 

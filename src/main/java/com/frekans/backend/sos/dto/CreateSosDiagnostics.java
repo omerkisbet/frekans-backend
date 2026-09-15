@@ -7,7 +7,7 @@ import java.util.List;
 
 public record CreateSosDiagnostics(
         Integer total_messages,
-        Integer average_battery,
+        Double average_battery,
         Integer minimum_battery,
         Integer maximum_battery,
         Instant minimum_created,

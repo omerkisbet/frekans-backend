@@ -136,14 +136,25 @@ public class SosMessageService {
         }
 
     @Transactional(readOnly = true)
-    public CreateSosDiagnostics diagnostic_Sos(List<SosMessage> messages){
+    public CreateSosDiagnostics diagnostic_Sos(){
+        List<SosMessage> messages = repository.findAllByOrderByReceivedAtDesc();
         Integer total_messages =0;
         Integer total_battery =0;
+        Double average_messagesDouble;
         Integer min_battery =100;
         Integer max_battery =0;
         Instant oldest = Instant.MAX;
         Instant newest = Instant.MIN;
-        List <SosType> typeList =null;
+        List<SosType> typeList = new ArrayList<>();
+        if (messages.size() ==0){
+            total_messages =0;
+            average_messagesDouble =null;
+            oldest = null;
+            newest =null;
+            min_battery =null;
+            max_battery =null;
+            return new CreateSosDiagnostics(total_messages,average_messagesDouble,min_battery,max_battery,oldest,newest,typeList);
+        }//if repository ==null return total =0 , remains are null
         for(SosMessage message : messages){
             Integer battery_level = message.getBatteryLevel();
             total_battery +=battery_level;
@@ -155,21 +166,22 @@ public class SosMessageService {
             }
             Instant create = message.getCreatedAt();
             if (message != null){
-                if (create.isBefore(newest)){
-                    newest =create;
+                if (create.isBefore(oldest)){
+                    oldest =create;
 
                 }
-                if (create.isAfter(oldest)){
-                    oldest =create;
+                if (create.isAfter(newest)){
+                    newest =create;
                 }
             }
+            total_messages+=1;
 
 
 
 
         }
         for(SosMessage message : messages){
-            if (messages.size() !=0){
+            if (total_messages !=0){
                 SosType type = message.getType();
                 if (!typeList.contains(type)){
                     typeList.add(type);
@@ -178,16 +190,14 @@ public class SosMessageService {
 
             }
         }
-        if(messages.size()>0){
-            total_battery = total_battery / messages.size();
-        }
-        else{
-            total_battery =0;
-        }
+       
+        
+        average_messagesDouble = (double)total_battery / total_messages;
+        
         System.out.println();
         System.out.println("--------DIAGNOSTİCS--------");
         System.out.println("Total messages:"+total_messages);
-        System.out.println("Average battery:"+total_battery);
+        System.out.println("Average battery:"+average_messagesDouble);
         System.out.println("Minimum battery:"+min_battery);
         System.out.println("Maximum battery:"+max_battery);
         System.out.println("Oldest message:"+oldest);
@@ -196,7 +206,7 @@ public class SosMessageService {
         for(SosType type : typeList){
             System.out.println(""+type);
         }
-        return new CreateSosDiagnostics(total_messages,total_battery,min_battery,max_battery,oldest,newest,typeList);
+        return new CreateSosDiagnostics(total_messages,average_messagesDouble,min_battery,max_battery,oldest,newest,typeList);
 
 
 
