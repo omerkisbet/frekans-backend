@@ -1,0 +1,69 @@
+package com.frekans.backend.sos.dto;
+
+import com.frekans.backend.sos.entity.SosType;
+import jakarta.validation.constraints.*;
+
+import java.time.Instant;
+import java.util.UUID;
+
+public record CreateSosRequest(
+
+        @NotNull(message = "messageId zorunludur")
+        UUID messageId,
+
+        @NotBlank(message = "originDeviceId zorunludur")
+        @Size(max = 100, message = "originDeviceId en fazla 100 karakter olabilir")
+        String originDeviceId,
+
+        @NotNull(message = "type zorunludur")
+        SosType type,
+
+        @DecimalMin(value = "-90.0", message = "latitude -90 degerinden kucuk olamaz")
+        @DecimalMax(value = "90.0", message = "latitude 90 degerinden buyuk olamaz")
+        Double latitude,
+
+        @DecimalMin(value = "-180.0", message = "longitude -180 degerinden kucuk olamaz")
+        @DecimalMax(value = "180.0", message = "longitude 180 degerinden buyuk olamaz")
+        Double longitude,
+
+        @NotNull(message = "peopleCount zorunludur")
+        @Min(value = 1, message = "peopleCount en az 1 olmalidir")
+        @Max(value = 1000, message = "peopleCount en fazla 1000 olabilir")
+        Integer peopleCount,
+
+        @NotNull(message = "batteryLevel zorunludur")
+        @Min(value = 0, message = "batteryLevel 0 degerinden kucuk olamaz")
+        @Max(value = 100, message = "batteryLevel 100 degerinden buyuk olamaz")
+        Integer batteryLevel,
+
+        @Size(max = 160, message = "note en fazla 160 karakter olabilir")
+        String note,
+
+        @NotNull(message = "createdAt zorunludur")
+        Instant createdAt,
+
+        /*
+         * Signed SOS V1 fields.
+         * Bunlari sonraki adimda zorunlu hale getirecegiz.
+         * Simdilik Android gecisini bozmamak icin nullable.
+         */
+        @Min(value = 1, message = "keyVersion pozitif olmalidir")
+        Integer keyVersion,
+
+        @Min(value = 1, message = "signatureVersion pozitif olmalidir")
+        @Max(value = 1, message = "Relqor su anda yalnizca signatureVersion=1 destekler")
+        Integer signatureVersion,
+
+        @Size(max = 512, message = "signature cok uzun")
+        String signature,
+
+        Instant expiresAt,
+
+        @Size(max = 30, message = "priority en fazla 30 karakter olabilir")
+        String priority,
+
+        @Min(value = 1, message = "maxHopCount pozitif olmalidir")
+        @Max(value = 100, message = "maxHopCount en fazla 100 olabilir")
+        Integer maxHopCount
+) {
+}

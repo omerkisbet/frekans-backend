@@ -6,6 +6,9 @@ import com.frekans.backend.sos.entity.SosMessage;
 import com.frekans.backend.sos.entity.SosType;
 import com.frekans.backend.sos.repository.SosMessageRepository;
 import com.frekans.backend.sos.repository.projection.ProvinceSosCount;
+import com.frekans.backend.security.signature.SosSignaturePayloadV1;
+import com.frekans.backend.security.signature.SosSignatureVerificationService;
+import com.frekans.backend.security.signature.SosSignatureException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,28 +31,115 @@ public class SosMessageService {
 
     private final SosMessageRepository repository;
     private final ProvinceResolverService provinceResolverService;
+    private final SosSignatureVerificationService signatureVerificationService;
 
-    public SosMessageService(SosMessageRepository repository, ProvinceResolverService provinceResolverService) {
+    public SosMessageService(
+            SosMessageRepository repository,
+            ProvinceResolverService provinceResolverService,
+            SosSignatureVerificationService signatureVerificationService
+    ) {
         this.repository = repository;
         this.provinceResolverService = provinceResolverService;
+        this.signatureVerificationService = signatureVerificationService;
     }
     //functions of sos message service
 
     @Transactional
     public CreateSosResult create(CreateSosRequest request) {
-        SosMessage message =
-                new SosMessage(request.messageId(),
-                        request.originDeviceId().trim(), request.type(),
+
+        /*
+         * ====================================================
+         * SIGNED SOS V1 SECURITY GATE
+         * ====================================================
+         *
+         * Database'e herhangi bir SOS yazilmadan once:
+         *
+         * 1. signatureVersion kontrol edilir.
+         * 2. Temporal metadata kontrol edilir.
+         * 3. Canonical V1 payload yeniden uretilir.
+         * 4. Kayitli origin public key ile ECDSA dogrulanir.
+         *
+         * hopCount ve copyCount imzali payload'a dahil degildir.
+         */
+
+        if (request.signatureVersion() == null ||
+                request.signatureVersion() != 1) {
+
+            throw new SosSignatureException(
+                    "Unsupported SOS signature version"
+            );
+        }
+
+        if (request.createdAt() == null ||
+                request.expiresAt() == null) {
+
+            throw new SosSignatureException(
+                    "SOS temporal metadata is required"
+            );
+        }
+
+        if (!request.expiresAt()
+                .isAfter(request.createdAt())) {
+
+            throw new SosSignatureException(
+                    "SOS expiresAt must be after createdAt"
+            );
+        }
+
+        Instant verificationTime = Instant.now();
+
+        if (request.expiresAt()
+                .isBefore(verificationTime)) {
+
+            throw new SosSignatureException(
+                    "SOS payload has expired"
+            );
+        }
+
+        String normalizedDeviceId =
+                request.originDeviceId().trim();
+
+        String normalizedNote =
+                clearNote(request.note());
+
+        SosSignaturePayloadV1.Payload signedPayload =
+                new SosSignaturePayloadV1.Payload(
+                        request.messageId(),
+                        normalizedDeviceId,
+                        request.type().name(),
                         request.latitude(),
                         request.longitude(),
                         request.peopleCount(),
                         request.batteryLevel(),
-                        clearNote(request.note()),
+                        normalizedNote,
+                        request.createdAt(),
+                        request.expiresAt(),
+                        request.priority(),
+                        request.maxHopCount()
+                );
+
+        signatureVerificationService.verifyOrThrow(
+                normalizedDeviceId,
+                request.keyVersion(),
+                signedPayload,
+                request.signature()
+        );
+
+        Instant signatureVerifiedAt =
+                Instant.now();
+        SosMessage message =
+                new SosMessage(request.messageId(),
+                        normalizedDeviceId, request.type(),
+                        request.latitude(),
+                        request.longitude(),
+                        request.peopleCount(),
+                        request.batteryLevel(),
+                        normalizedNote,
                         request.createdAt()
 
                 );
 
-        Short provinceCode = null;//duplicate sos geldiğinde province resolution tekrar çalışacak
+        Short provinceCode = null;//duplicate sos geldiÃƒâ€Ã…Â¸inde province resolution tekrar ÃƒÆ’Ã‚Â§alÃƒâ€Ã‚Â±Ãƒâ€¦Ã…Â¸acak
 
 
         if (message.getLatitude() != null && message.getLongitude() != null) {
@@ -60,9 +150,26 @@ public class SosMessageService {
         }
 
         message.setProvinceCode(provinceCode);
-        Integer return_value =this.repository.insertIfAbsent(message.getMessageId(), message.getOriginDeviceId(),message.getType().name()
-                ,message.getLatitude(),message.getLongitude(), message.getPeopleCount(), message.getBatteryLevel(),
-                message.getCreatedAt(), message.getProvinceCode());
+        Integer return_value = this.repository.insertIfAbsent(
+                message.getMessageId(),
+                message.getOriginDeviceId(),
+                message.getType().name(),
+                message.getLatitude(),
+                message.getLongitude(),
+                message.getPeopleCount(),
+                message.getBatteryLevel(),
+                normalizedNote,
+                message.getCreatedAt(),
+                message.getProvinceCode(),
+                request.keyVersion(),
+                request.signatureVersion(),
+                request.signature(),
+                request.expiresAt(),
+                request.priority(),
+                request.maxHopCount(),
+                true,
+                signatureVerifiedAt
+        );
         
         Boolean created = null;
         if (return_value ==1){
@@ -195,7 +302,7 @@ public class SosMessageService {
         average_messagesDouble = (double)total_battery / total_messages;
         
         System.out.println();
-        System.out.println("--------DIAGNOSTİCS--------");
+        System.out.println("--------DIAGNOSTÃƒâ€Ã‚Â°CS--------");
         System.out.println("Total messages:"+total_messages);
         System.out.println("Average battery:"+average_messagesDouble);
         System.out.println("Minimum battery:"+min_battery);
