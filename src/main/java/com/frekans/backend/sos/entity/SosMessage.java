@@ -78,6 +78,16 @@ public class SosMessage {
 
     @Column(name = "signature_verified_at")
     private Instant signatureVerifiedAt;
+    @Column(name = "incident_id")
+    private UUID incidentId;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "trigger_type", length = 40)
+    private SosTriggerType triggerType;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "safety_status", length = 30)
+    private SafetyStatus safetyStatus;
 
     protected SosMessage() {
     }
@@ -92,6 +102,7 @@ public class SosMessage {
             Integer batteryLevel,
             String note,
             Instant createdAt
+
     ) {
         this.messageId = messageId;
         this.originDeviceId = originDeviceId;
@@ -103,6 +114,8 @@ public class SosMessage {
         this.note = note;
         this.createdAt = createdAt;
         this.receivedAt = Instant.now();
+
+
     }
 
     public Long getId() {
@@ -191,5 +204,16 @@ public class SosMessage {
 
     public Instant getSignatureVerifiedAt() {
         return signatureVerifiedAt;
+    }
+    public UUID getIncidentId() {
+        return incidentId;
+    }
+
+    public SosTriggerType getTriggerType() {
+        return triggerType;
+    }
+
+    public SafetyStatus getSafetyStatus() {
+        return safetyStatus;
     }
 }

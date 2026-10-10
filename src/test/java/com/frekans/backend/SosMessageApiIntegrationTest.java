@@ -228,4 +228,5 @@ class SosMessageApiIntegrationTest {
                         .content(request))
                 .andExpect(status().isCreated());
     }
+
 }

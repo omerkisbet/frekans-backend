@@ -2,7 +2,9 @@ package com.frekans.backend.sos.service;
 
 import com.frekans.backend.common.exception.SosMessageNotFoundException;
 import com.frekans.backend.sos.dto.*;
+import com.frekans.backend.sos.entity.SafetyStatus;
 import com.frekans.backend.sos.entity.SosMessage;
+import com.frekans.backend.sos.entity.SosTriggerType;
 import com.frekans.backend.sos.entity.SosType;
 import com.frekans.backend.sos.repository.SosMessageRepository;
 import com.frekans.backend.sos.repository.projection.ProvinceSosCount;
@@ -61,7 +63,6 @@ public class SosMessageService {
          *
          * hopCount ve copyCount imzali payload'a dahil degildir.
          */
-
         if (request.signatureVersion() == null ||
                 request.signatureVersion() != 1) {
 
@@ -69,6 +70,29 @@ public class SosMessageService {
                     "Unsupported SOS signature version"
             );
         }
+        SosTriggerType triggerType =
+                request.triggerType() == null
+                        ? SosTriggerType.MANUAL
+                        : request.triggerType();
+
+        SafetyStatus safetyStatus =
+                request.safetyStatus() == null
+                        ? SafetyStatus.UNKNOWN
+                        : request.safetyStatus();
+
+        if (request.signatureVersion() == 1) {
+
+            if (triggerType != SosTriggerType.MANUAL ||
+                    safetyStatus != SafetyStatus.UNKNOWN ||
+                    request.incidentId() != null) {
+
+                throw new IllegalArgumentException(
+                        "Smart SOS metadata requires signatureVersion 2"
+                );
+            }
+        }
+
+
 
         if (request.createdAt() == null ||
                 request.expiresAt() == null) {
